@@ -518,6 +518,29 @@ uv pip install -r requirements.txt
 uv run pytest
 ```
 
+### Fuzzing
+
+Three [Atheris](https://github.com/google/atheris) harnesses check
+the code that parses strings the action does not control:
+
+- `tests/fuzz_archive_patterns.py`: `archive_patterns` collection
+  stages workspace files alone, even through symlinks, and the bash
+  matcher never raises
+- `tests/fuzz_log_lines.py`: log lines never start a workflow command
+- `tests/fuzz_index_pages.py`: key segments stay safe, and index pages
+  link each entry once
+
+An organisation job runs them daily; `tests/test_fuzz.py` replays
+their seeds in the normal suite. Atheris is not a dependency. To fuzz
+by hand on Linux, from the repository root:
+
+```shell
+python3 -m venv /tmp/fuzz && /tmp/fuzz/bin/pip install atheris
+/tmp/fuzz/bin/python tests/fuzz_log_lines.py -max_total_time=60
+```
+
+Pass a file instead to run a single input.
+
 ### Dependencies
 
 `requirements.txt` is the single source of the runtime dependencies:
