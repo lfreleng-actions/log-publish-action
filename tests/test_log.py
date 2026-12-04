@@ -44,7 +44,6 @@ def test_warn_and_error_keep_their_command(capsys: pytest.CaptureFixture[str]) -
     ]
 
 
-@pytest.mark.xfail(strict=True, raises=UnicodeEncodeError)
 @pytest.mark.parametrize(
     ("emit", "line"),
     [
