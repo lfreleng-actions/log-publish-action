@@ -86,8 +86,8 @@ def test_s3_path_override(run: Runner, workspace: Path) -> None:
         ("--Gerrit Maven (JDK 21)--", "gerrit-maven-jdk-21"),
         ("Ünïcode", "n-code"),
         ("x" * 150, "x" * 100),
-        pytest.param("a" * 99 + " b", "a" * 99, marks=pytest.mark.xfail(strict=True)),
-        pytest.param("a" + "-" * 150 + "b", "a", marks=pytest.mark.xfail(strict=True)),
+        ("a" * 99 + " b", "a" * 99),
+        ("a" + "-" * 150 + "b", "a"),
     ],
 )
 def test_slugify(raw: str, slug: str) -> None:
