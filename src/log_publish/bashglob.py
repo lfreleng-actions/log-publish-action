@@ -109,7 +109,10 @@ def _component_regex(pattern: str) -> re.Pattern[str]:
     while i < len(pattern):
         ch = pattern[i]
         if ch == "*":
-            out.append(".*")
+            # A run of "*" matches what one does; as ".*.*..." it would
+            # backtrack exponentially against a name that does not match.
+            if out[-1:] != [".*"]:
+                out.append(".*")
         elif ch == "?":
             out.append(".")
         elif ch == "[" and (bracket := _bracket(pattern, i)) is not None:
@@ -205,7 +208,19 @@ def glob_files(root: Path, pattern: str) -> list[Path]:
     """Files under root matching a bash globstar/dotglob/nullglob pattern."""
     if pattern.endswith("/"):
         return []
-    parts = _split(pattern)
+    # "." names the same directory and "**/**" matches what "**" does,
+    # so drop both; each would otherwise add a recursion level without
+    # descending, and a long run of them raised RecursionError. A final
+    # "." stays: it names a directory, so "**/." matches no file.
+    split = _split(pattern)
+    parts: list[str] = []
+    for index, part in enumerate(split):
+        last = index == len(split) - 1
+        if (_unescape(part) == "." and not last) or (
+            part == "**" and parts[-1:] == ["**"]
+        ):
+            continue
+        parts.append(part)
     seen: dict[Path, None] = {}
     for match in _match(root, parts):
         if match.is_file():

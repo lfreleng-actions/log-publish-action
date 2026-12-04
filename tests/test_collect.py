@@ -306,12 +306,21 @@ class TestGlob:
             _ = (tmp_path / name).write_text(name)
         assert self.rels(tmp_path, pattern) == expected
 
-    @pytest.mark.xfail(strict=True, raises=RecursionError)
     @pytest.mark.parametrize("run", ["./", "\\./", "**/"])
     def test_long_runs_of_same_directory(self, tree: Path, run: str) -> None:
         assert self.rels(tree, run * 1500 + "a.log") == {"a.log"}
 
-    @pytest.mark.xfail(strict=True, raises=subprocess.TimeoutExpired)
+    @pytest.mark.parametrize(
+        "pattern", ["**/.", "**/\\.", "d/**/.", "**/./.", "./" * 1500 + "."]
+    )
+    def test_final_dot_matches_no_file(self, tree: Path, pattern: str) -> None:
+        assert self.rels(tree, pattern) == set()
+
+    def test_run_of_stars_matches_as_one(self, tree: Path) -> None:
+        assert self.rels(tree, "***.log") == {"a.log", ".hidden.log"}
+        assert self.rels(tree, "d/**b.log") == {"d/b.log"}
+        assert self.rels(tree, "d/*\\**.log") == set()
+
     def test_long_run_of_stars(self, tree: Path) -> None:
         # Regex backtracking holds the GIL, so time it out in a child.
         code = (
