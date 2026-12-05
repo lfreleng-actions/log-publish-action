@@ -29,7 +29,10 @@ def _escape(message: str) -> str:
 
 def _emit(line: str) -> None:
     # The runner reads workflow commands from stdout, so this is the
-    # action's real output channel rather than debug printing.
+    # action's real output channel rather than debug printing. A file
+    # name that is not UTF-8 reaches here as lone surrogates, which a
+    # strict UTF-8 stdout refuses; write their escapes instead.
+    line = line.encode("utf-8", "backslashreplace").decode("utf-8")
     _ = sys.stdout.write(line + "\n")
     _ = sys.stdout.flush()
 

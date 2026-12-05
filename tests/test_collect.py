@@ -8,6 +8,8 @@ import gzip
 import io
 import os
 import socket
+import subprocess
+import sys
 import urllib.request
 from http.client import HTTPMessage, HTTPResponse, IncompleteRead
 from pathlib import Path
@@ -84,6 +86,8 @@ def test_s3_path_override(run: Runner, workspace: Path) -> None:
         ("--Gerrit Maven (JDK 21)--", "gerrit-maven-jdk-21"),
         ("Ünïcode", "n-code"),
         ("x" * 150, "x" * 100),
+        ("a" * 99 + " b", "a" * 99),
+        ("a" + "-" * 150 + "b", "a"),
     ],
 )
 def test_slugify(raw: str, slug: str) -> None:
@@ -301,6 +305,40 @@ class TestGlob:
         for name in (*names, "test^.log", "test_.log"):
             _ = (tmp_path / name).write_text(name)
         assert self.rels(tmp_path, pattern) == expected
+
+    @pytest.mark.parametrize("run", ["./", "\\./", "**/"])
+    def test_long_runs_of_same_directory(self, tree: Path, run: str) -> None:
+        assert self.rels(tree, run * 1500 + "a.log") == {"a.log"}
+
+    @pytest.mark.parametrize(
+        "pattern", ["**/.", "**/\\.", "d/**/.", "**/./.", "./" * 1500 + "."]
+    )
+    def test_final_dot_matches_no_file(self, tree: Path, pattern: str) -> None:
+        assert self.rels(tree, pattern) == set()
+
+    def test_run_of_stars_matches_as_one(self, tree: Path) -> None:
+        assert self.rels(tree, "***.log") == {"a.log", ".hidden.log"}
+        assert self.rels(tree, "d/**b.log") == {"d/b.log"}
+        assert self.rels(tree, "d/*\\**.log") == set()
+
+    def test_long_run_of_stars(self, tree: Path) -> None:
+        # Regex backtracking holds the GIL, so time it out in a child.
+        code = (
+            "import sys; sys.path.insert(0, sys.argv[3]);"
+            " from pathlib import Path;"
+            " from log_publish.bashglob import glob_files;"
+            " print(len(glob_files(Path(sys.argv[1]), sys.argv[2])))"
+        )
+        src = Path(__file__).resolve().parents[1] / "src"
+        args = [str(tree), "*" * 60 + "x", str(src)]
+        result = subprocess.run(
+            [sys.executable, "-c", code, *args],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        assert result.stdout == "0\n"
 
     def test_globstar_does_not_follow_dir_links(self, tree: Path) -> None:
         os.symlink(tree / "d", tree / "loop")

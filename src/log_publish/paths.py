@@ -18,9 +18,12 @@ def slugify(value: str) -> str:
     Matrix job names routinely contain spaces, slashes and parentheses,
     for example "15.1.x / publish-nexus"; left as they are, these would
     silently create extra path levels.
+
+    The result has at most 100 characters, no leading or trailing
+    hyphen, and slugifying it again leaves it unchanged.
     """
     slug = _UNSAFE.sub("-", value.translate(_ASCII_LOWER)).strip("-")
-    return slug[:100]
+    return slug[:100].rstrip("-")
 
 
 def trim_slashes(path: str) -> str:
